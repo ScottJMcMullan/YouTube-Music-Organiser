@@ -1,0 +1,23 @@
+---
+# Smallest sensible rules.yaml: three playlists, IDs only.
+# Run `ytm-organiser sync --dry-run` to see what this would do.
+#
+# Keys are human-readable titles. The `title` field defaults to the key,
+# so omit it unless you want a different display name on YouTube Music.
+
+version: 1
+
+playlists:
+  Folk Metal:
+    include:
+      - artist: { id: UCxxx, name: "The Hu" }
+      - artist: { id: UCyyy, name: "Eluveitie" }
+
+  Halo:
+    include:
+      - album: { id: MPREb_h1, name: "Halo 2 Vol 1" }
+      - album: { id: MPREb_h2, name: "Halo 3 OST" }
+
+  Ambient:
+    include:
+      - artist: { id: UCzzz, name: "Brian Eno" }

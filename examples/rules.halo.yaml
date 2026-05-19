@@ -1,0 +1,35 @@
+---
+# Multi-membership: the Halo soundtracks should belong to a dedicated
+# "Halo" playlist AND a broader "Video Games" playlist. The same albums
+# just appear under both — no labels or tags involved.
+
+version: 1
+
+playlists:
+  Halo:
+    description: "Every Halo soundtrack we have."
+    include:
+      - album: { id: MPREb_HaloCE, name: "Halo: Combat Evolved OST" }
+      - album: { id: MPREb_Halo2v1, name: "Halo 2 Vol 1" }
+      - album: { id: MPREb_Halo2v2, name: "Halo 2 Vol 2" }
+      - album: { id: MPREb_Halo3, name: "Halo 3 OST" }
+      - album: { id: MPREb_HaloODST, name: "Halo 3: ODST" }
+      - album: { id: MPREb_HaloReach, name: "Halo: Reach" }
+      # Stray composer tracks not on an album we have.
+      - track: { id: vid_one_final_effort, name: "One Final Effort" }
+      - track: { id: vid_perilous_journey, name: "Perilous Journey" }
+
+  Video Game Music:
+    description: "Soundtracks across franchises."
+    include:
+      # The same Halo albums show up here too.
+      - album: { id: MPREb_HaloCE }
+      - album: { id: MPREb_Halo2v1 }
+      - album: { id: MPREb_Halo2v2 }
+      - album: { id: MPREb_Halo3 }
+      - album: { id: MPREb_HaloODST }
+      - album: { id: MPREb_HaloReach }
+      # Plus other franchises in the same playlist.
+      - album: { id: MPREb_DarkSouls, name: "Dark Souls OST" }
+      - album: { id: MPREb_HollowKnight, name: "Hollow Knight OST" }
+      - artist: { id: UC_NobuoUematsu, name: "Nobuo Uematsu" }

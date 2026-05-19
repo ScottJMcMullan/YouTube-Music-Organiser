@@ -1,0 +1,22 @@
+---
+extends: default
+
+rules:
+  line-length:
+    max: 120
+    level: warning
+  document-start:
+    present: false
+  truthy:
+    check-keys: false  # allow `on:` keys in GitHub Actions workflows
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: disable
+  braces:
+    max-spaces-inside: 1  # allow `{ key: value }` flow style for rule entries
+
+ignore: |
+  .venv/
+  site/
+  dist/
+  build/

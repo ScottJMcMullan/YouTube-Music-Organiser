@@ -1,0 +1,85 @@
+---
+# Reference rules.yaml exercising every feature. Liberally commented for
+# instructional purposes — your own file should keep comments tight.
+#
+# Try it:
+#   1. cp examples/rules.full.yaml rules.yaml
+#   2. Replace the example IDs with real ones from your library
+#      (see docs/auth.md to get them via `ytm-organiser library show`)
+#   3. ytm-organiser sync --dry-run
+
+version: 1
+
+# Defaults are applied to every playlist that doesn't override them.
+defaults:
+  # 'keep' (default) adds the track once and records every matching rule
+  # in the dry-run trace. 'error' fails the planner instead.
+  on_duplicate: keep
+
+  # Track ordering inside the managed playlist after sync.
+  # library_order      - order tracks by how they appear in your library
+  # alphabetical       - by track title
+  # by_artist_then_album - grouped sensibly
+  sort: library_order
+
+  # PRIVATE | UNLISTED | PUBLIC
+  privacy: PRIVATE
+
+playlists:
+  # Per-playlist precedence:
+  #   track-level rules beat album-level beat artist-level
+  #   excludes always beat includes at the same or lower level
+  #
+  # Keys are human-readable. The `title` field defaults to the key, so
+  # omit it unless you want a display title that differs from the key.
+
+  Folk Metal:
+    description: "Auto-managed by ytm-organiser"
+    privacy: PRIVATE
+    include:
+      # Pull the entire library catalogue for these artists.
+      - artist: { id: UC_TheHu, name: "The Hu" }
+      - artist: { id: UC_Eluveitie, name: "Eluveitie" }
+      # Pull every track we have from one specific album.
+      - album: { id: MPREb_Slania, name: "Slania", artist: "Eluveitie" }
+    exclude:
+      # Surgical removal of a single track that the artist rule would
+      # otherwise sweep in.
+      - track: { id: vid_some_live_cover, name: "Wolf Totem (Live)" }
+
+  # Same artist in a second playlist — multi-membership is fine.
+  Mongolian Metal:
+    include:
+      - artist: { id: UC_TheHu, name: "The Hu" }
+      - artist: { id: UC_TenggerCavalry, name: "Tengger Cavalry" }
+
+  # A franchise playlist and the broader umbrella (see rules.halo.yaml
+  # for the multi-membership case fully expanded).
+  Halo:
+    title: "Halo OST"     # explicit override — the display title differs from the key
+    include:
+      - album: { id: MPREb_HaloCE, name: "Halo: Combat Evolved OST" }
+      - album: { id: MPREb_Halo2v1, name: "Halo 2 Vol 1" }
+      - album: { id: MPREb_Halo3, name: "Halo 3 OST" }
+      - track: { id: vid_one_final_effort, name: "One Final Effort" }
+
+  # Albums + composers in a curated soundtrack playlist.
+  Video Game Music:
+    privacy: UNLISTED              # per-playlist override of the default
+    include:
+      - album: { id: MPREb_HaloCE }
+      - album: { id: MPREb_Halo2v1 }
+      - album: { id: MPREb_Halo3 }
+      - artist: { id: UC_NobuoUematsu, name: "Nobuo Uematsu" }
+      - artist: { id: UC_KojiKondo, name: "Koji Kondo" }
+
+  # Cherry-picking example: include an album AND a track that an album
+  # exclude would otherwise drop.
+  Curated Hu (studio only):
+    include:
+      - artist: { id: UC_TheHu }
+      - track: { id: vid_must_have, name: "Studio version we want kept" }
+    exclude:
+      # Album-level exclude removes every track from this album except
+      # `vid_must_have` above (track include beats album exclude).
+      - album: { id: MPREb_LiveAt2024, name: "Live at Wacken 2024" }
