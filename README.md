@@ -16,7 +16,7 @@ out; the next sync removes the tracks. Anything you added manually that
 doesn't match the rules gets cleaned up. **The YAML is the source of truth.**
 
 ```bash
-$ ytm-organiser sync --dry-run
+$ ytm-organiser sync
 Plan for ./rules.yaml against snapshot 2026-05-14T19:34Z
   + create playlist "Folk Metal" (PRIVATE)
   + Folk Metal: Wolf Totem — The Hu                   (artist:The Hu)
@@ -86,9 +86,23 @@ ytm-organiser init
 ytm-organiser init --accept <timestamp>
 
 # 5. See what would change, then apply
-ytm-organiser sync --dry-run
-ytm-organiser sync --apply
+ytm-organiser sync           # dry-run by default
+ytm-organiser sync --apply   # commit to YouTube Music
 ```
+
+**After the first run**, whenever you add new music in the YouTube
+Music UI:
+
+```bash
+ytm-organiser sync --refresh           # re-scan library, dry-run sync
+ytm-organiser sync --refresh --apply   # commit
+```
+
+`--refresh` rescans the library before planning. Existing rules sweep
+the new tracks into matching playlists automatically. See
+[docs/cookbook.md → Adding new music to your library](docs/cookbook.md#adding-new-music-to-your-library)
+for ongoing-use workflows, including scheduled syncs and what to do
+when new music doesn't fit any existing rule.
 
 For OAuth instead of browser cookies (longer-lived, requires Google
 Cloud setup), use `ytm-organiser auth login --oauth`. See

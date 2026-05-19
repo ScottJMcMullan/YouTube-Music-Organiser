@@ -3,6 +3,75 @@
 Recipes for common workflows. All snippets assume you've completed
 [Install](install.md) and [Auth setup](auth.md).
 
+## Adding new music to your library
+
+The library cache is a *snapshot* — it only knows about what you'd
+added at the time of the last `library refresh`. When you save new
+artists, albums or tracks via the YouTube Music UI, you need to
+refresh before they show up in a sync.
+
+### New music for artists/albums already in your rules
+
+The common case. You don't have to edit `rules.yaml` at all — the
+existing rules will sweep the new tracks in automatically. One
+command:
+
+```bash
+ytm-organiser sync --refresh
+```
+
+`--refresh` rescans the library, then runs the planner with the fresh
+snapshot. Review the diff; if it's right, commit:
+
+```bash
+ytm-organiser sync --refresh --apply
+```
+
+If you sync regularly enough that drift between scans is unlikely
+(e.g. once a day on a cron), you can split the two:
+
+```bash
+ytm-organiser library refresh   # rescan when convenient
+ytm-organiser sync --apply      # later: plan and commit using the cached scan
+```
+
+### New music that doesn't fit any existing rule
+
+The planner emits an `empty_match` warning if a playlist's rules all
+miss, but it won't tell you about *unmatched library entries* (tracks
+that belong to no playlist). To find them, the easiest path is to
+re-run the LLM bootstrap with a refinement instruction:
+
+```bash
+ytm-organiser library refresh
+ytm-organiser init --refine "audit my library against the existing rules.yaml and propose additions for anything that isn't covered. Keep existing playlists intact."
+```
+
+…or for the bring-your-own-LLM workflow:
+
+```bash
+ytm-organiser library refresh
+ytm-organiser library export > prompt.txt
+# Paste prompt.txt into Claude.ai or Claude Code, ask the same question.
+```
+
+Or — just edit `rules.yaml` by hand to add the new entity. Run
+`library show` to refresh your memory of what's in the snapshot, and
+the [schema reference](rules-schema.md) for the YAML shape.
+
+### Recommended cadence
+
+- **Frequent listener** (adds music weekly): `sync --refresh` once a
+  week. Drift stays small, dry-runs stay readable.
+- **Occasional listener** (adds music monthly): just run
+  `sync --refresh` whenever you fancy. The library is small enough
+  that a refresh takes seconds.
+- **Set-and-forget**: schedule it. See [Scheduled sync via launchd
+  (macOS)](#scheduled-sync-via-launchd-macos) and
+  [Scheduled sync via systemd (Linux)](#scheduled-sync-via-systemd-linux)
+  below. A daily cron with `--apply --refresh` keeps everything in
+  lock-step without you thinking about it.
+
 ## Same artist in many playlists
 
 This is the whole point — just list the artist under each playlist that
@@ -74,13 +143,14 @@ While tuning one playlist, scope the dry-run so you don't wait for the
 whole sync plan:
 
 ```bash
-ytm-organiser sync --dry-run --playlist "Folk Metal"
+ytm-organiser sync --playlist "Folk Metal"
 ```
 
-`--playlist` is repeatable, so you can scope to a small set:
+`sync` is dry-run by default; add `--apply` only when you want changes
+to land. `--playlist` is repeatable, so you can scope to a small set:
 
 ```bash
-ytm-organiser sync --dry-run -p "Folk Metal" -p "Mongolian Metal"
+ytm-organiser sync -p "Folk Metal" -p "Mongolian Metal"
 ```
 
 The shell quotes are needed when a key contains spaces.

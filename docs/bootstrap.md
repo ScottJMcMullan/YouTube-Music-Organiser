@@ -174,9 +174,9 @@ Where to paste:
   save the YAML response (file directly if the LLM has tools, or by
   hand if not).
 
-Validation runs the same way regardless: `ytm-organiser sync --dry-run`
-fails loudly if the LLM produced a `rules.yaml` that doesn't match the
-schema.
+Validation runs the same way regardless: `ytm-organiser sync` (dry-run
+by default) fails loudly if the LLM produced a `rules.yaml` that
+doesn't match the schema.
 
 ## What you can expect
 

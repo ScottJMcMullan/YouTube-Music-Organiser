@@ -37,8 +37,21 @@ playlists:
 2. [Authenticate](auth.md).
 3. `ytm-organiser library refresh` — scan your library.
 4. `ytm-organiser init` — let Claude propose a starter `rules.yaml`.
-5. `ytm-organiser sync --dry-run` — see exactly what would change.
+5. `ytm-organiser sync` — see exactly what would change (dry-run by default).
 6. `ytm-organiser sync --apply` — let it land.
+
+## Ongoing use
+
+Whenever you add new music in YouTube Music:
+
+```bash
+ytm-organiser sync --refresh           # re-scan, then dry-run
+ytm-organiser sync --refresh --apply   # commit
+```
+
+See [Cookbook → Adding new music to your library](cookbook.md#adding-new-music-to-your-library)
+for the full ongoing-use workflow, scheduled syncs, and what to do
+when new music doesn't fit any existing rule.
 
 ## Disclaimer
 
