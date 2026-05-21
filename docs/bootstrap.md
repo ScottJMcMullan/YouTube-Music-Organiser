@@ -109,8 +109,18 @@ ytm-organiser init list
 
 The library JSON contains:
 
-- Artist browse IDs and display names.
-- Album browse IDs, display names, and primary artist.
+- Artist browse IDs and display names, plus:
+  - `track_count` — how many library tracks the artist has.
+  - `same_name_as: [...]` when two browse IDs share a display name
+    (YouTube Music's "one act, multiple channel IDs" case). The LLM
+    is instructed to put all sibling IDs in any rule that targets
+    the artist.
+  - `possible_variant_of: [parent_id, ...]` on collaboration
+    entries — names like `Clutch, Jean-Paul Gaster, Tim Sult, ...`
+    are flagged with the parent artist IDs they're likely a variant
+    of. The LLM is told to either reuse the parent's rule or
+    prefer an album rule that covers them.
+- Album browse IDs, display names, primary artist, and `track_count`.
 - Track video IDs, titles, primary artists, and album associations.
 
 It does **not** contain your auth token, your email, or anything outside
@@ -181,11 +191,17 @@ doesn't match the schema.
 ## What you can expect
 
 - **Good**: clear genre groupings, surfaced commonalities (same composer
-  across multiple soundtracks), reasonable playlist names.
-- **Mediocre**: borderline classifications, occasional miss on niche
-  artists, sometimes-too-cute names.
-- **Bad**: invented IDs (rare; the validator catches them), perfect
-  judgement on artists you've added only one track from.
+  across multiple soundtracks), reasonable playlist names, **100%
+  library coverage** (every track ends up in at least one playlist —
+  outliers land in a catch-all like `Liked Singles`).
+- **Mediocre**: borderline classifications surfaced for your review.
+  The prompt requires Claude to declare uncertainty in an
+  **"Items needing your input"** section after the YAML — each item
+  comes with a suggested `ytm-organiser init --refine "..."` command
+  to override it.
+- **Bad**: invented IDs (rare; the validator catches them).
 
-The proposal is a starting point, not a verdict. Read it. Edit it. Run a
-dry-run. The 5-minute review pays off forever.
+The proposal is a starting point, not a verdict. Read the YAML and
+the "Items needing your input" section, edit anything you disagree
+with (either by hand or by running the suggested `--refine`), then
+`sync` to commit.

@@ -9,6 +9,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Bootstrap prompt now demands 100% coverage.** The default
+  user-instruction block has been rewritten: every track must end up
+  in at least one playlist, with a single named catch-all (e.g.
+  `Liked Singles`, `Miscellaneous`) for songs that don't fit any
+  natural category. Single-song playlists are explicitly discouraged.
+  Replaces the previous "lean conservative; resist creating a
+  playlist for which only one or two tracks qualify" framing, which
+  left long tails of orphan tracks.
+- **Bootstrap prompt now requires Claude to declare uncertainty.**
+  Responses must include a Markdown `## Items needing your input`
+  section listing low-confidence categorisations with concrete
+  `ytm-organiser init --refine "..."` commands the user can run.
+  When Claude has no uncertainty, the section still appears with the
+  literal text `All categorisations are confident.` so users always
+  know it ran.
+- **Library export now ships enriched metadata to the LLM.** The
+  JSON Claude receives via `init` (and via `library export`) now
+  includes:
+  - `track_count` on every artist and album entry — lets Claude
+    rank by importance instead of mentally aggregating thousands
+    of rows.
+  - `same_name_as: [...]` on artists that share a display name
+    with other artists in the library — surfacing YouTube Music's
+    "one act, multiple browse IDs" cases (e.g. Doc & Merle Watson)
+    so the LLM puts every variant into the same rule.
+  - `possible_variant_of: [parent_id, ...]` on collaboration
+    entries whose names split into segments matching other known
+    artists (e.g. `Clutch, Jean-Paul Gaster, Tim Sult, and Dan
+    Maines` is flagged as a variant of `Clutch`). Lets the LLM
+    cover the collab via the parent's rule or an album rule
+    instead of leaving its tracks orphan.
+- **System prompt strengthens "prefer album rules"** — explicitly
+  notes that collaboration tracks have synthetic artist IDs, so
+  artist rules miss them, but album rules don't.
 - **Playlist keys are now human-readable.** The strict
   `kebab-or-snake-case` constraint is gone; keys may be 1–100
   characters of anything except ASCII control characters. Spaces,
@@ -35,6 +69,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`ytm-organiser library audit`** — read-only command that reports
+  coverage of the cached library by your rules. Headline summary
+  (`X / Y tracks / artists / albums claimed by ≥1 rule`) plus
+  listings of orphan artists / albums / tracks (entities no rule
+  references) and stale rule entries (rule IDs not in the snapshot).
+  Flags: `--rules`, `--limit`, `--show-all`. Pure — never hits YTM.
+- **`ytm-organiser library diff`** — runs a live library scan and
+  shows what would change if you ran `library refresh`, *without*
+  writing to the cache. Useful to check whether you've added music
+  since the last refresh.
 - `RulesFile.effective_title(key)` helper that returns
   `rule.title or key`. Callers should use this rather than reading
   `rule.title` directly.

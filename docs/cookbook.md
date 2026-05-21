@@ -37,10 +37,20 @@ ytm-organiser sync --apply      # later: plan and commit using the cached scan
 
 ### New music that doesn't fit any existing rule
 
-The planner emits an `empty_match` warning if a playlist's rules all
-miss, but it won't tell you about *unmatched library entries* (tracks
-that belong to no playlist). To find them, the easiest path is to
-re-run the LLM bootstrap with a refinement instruction:
+The fastest way to spot unclaimed music is `library audit`:
+
+```bash
+ytm-organiser library audit
+```
+
+This reports coverage (e.g. *"245 / 278 artists (88%)"*) and lists
+the orphan artists / albums / tracks no rule references — the bit
+that tells you *"these are the artists I added but never wrote rules
+for"*. Pass `--show-all` to see everything; `--limit 25` for a wider
+default head; `--rules path/to/rules.yaml` for a non-default location.
+
+Once you know what's orphan, decide whether to add rules by hand or
+ask the LLM to do it:
 
 ```bash
 ytm-organiser library refresh

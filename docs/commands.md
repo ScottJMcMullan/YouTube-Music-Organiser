@@ -84,6 +84,39 @@ ytm-organiser library show
 Prints a summary of the most recent cached snapshot. Exits non-zero when
 the cache is empty.
 
+### `library audit`
+
+```bash
+ytm-organiser library audit [--rules PATH] [--limit N] [--show-all]
+```
+
+Audits the cached library against your rules. Reports coverage
+(percentage of tracks/artists/albums claimed by ≥1 rule), lists orphan
+entities that no rule references, and surfaces stale rule entries whose
+IDs aren't in the snapshot any more. Read-only — never hits YTM or
+mutates the cache.
+
+| Flag | Effect |
+| ---- | ------ |
+| `--rules`, `-r PATH` | Path to the rules file. Default: `./rules.yaml`. |
+| `--limit N` | Show only the top N orphans per section. Default: 10. |
+| `--show-all` | Show every orphan rather than the top `--limit`. |
+
+### `library diff`
+
+```bash
+ytm-organiser library diff [--limit N] [--show-all]
+```
+
+Runs a live library scan and shows what would change if you ran
+`library refresh`, without actually writing to the cache. Useful when
+you want to check whether you've added music since the last refresh.
+
+| Flag | Effect |
+| ---- | ------ |
+| `--limit N` | Show only the top N items per added/removed section. Default: 20. |
+| `--show-all` | Show every change rather than the top `--limit`. |
+
 ### `library export`
 
 ```bash

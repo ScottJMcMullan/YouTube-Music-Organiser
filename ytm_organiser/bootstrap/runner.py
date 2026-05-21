@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -292,19 +293,53 @@ def serialise_library(snapshot: LibrarySnapshot) -> str:
     """Return a compact JSON dump suitable for the bootstrap prompt.
 
     Drops the snapshot ID and timestamp (irrelevant to Claude) and uses
-    short keys to keep the token count down. Same shape regardless of
-    whether the library JSON is being sent via the Anthropic SDK by
-    :func:`run_bootstrap` or printed by ``ytm-organiser library export``
-    for a bring-your-own-LLM workflow.
+    short keys to keep the token count down. Each entity row is also
+    enriched with metadata the LLM would otherwise have to derive by
+    scanning the whole snapshot:
+
+    * ``track_count`` on artists and albums lets Claude rank by
+      importance at a glance.
+    * ``same_name_as`` on artists flags YouTube Music's "one act,
+      multiple browse IDs" cases so Claude includes all sibling IDs
+      in any rule that targets the artist.
+    * ``possible_variant_of`` on artists flags collaboration entries
+      (e.g. ``"Clutch, Jean-Paul Gaster, ..."``) with the parent
+      artist IDs they're likely a variant of, so Claude knows to
+      either reuse the parent's rule, prefer an album rule, or add
+      the variant ID to the relevant playlist.
+
+    Same shape regardless of whether the library JSON is being sent
+    via the Anthropic SDK by :func:`run_bootstrap` or printed by
+    ``ytm-organiser library export`` for a bring-your-own-LLM
+    workflow.
     """
+    artist_track_counts = _count_tracks_by_artist(snapshot)
+    album_track_counts = _count_tracks_by_album(snapshot)
+    same_name = _detect_same_name_artists(snapshot)
+    variants = _detect_collab_variants(snapshot)
+
+    artist_rows: list[dict[str, object]] = []
+    for a in snapshot.artists:
+        row: dict[str, object] = {
+            "id": a.browse_id,
+            "name": a.name,
+            "track_count": artist_track_counts.get(a.browse_id, 0),
+        }
+        if a.browse_id in same_name:
+            row["same_name_as"] = same_name[a.browse_id]
+        if a.browse_id in variants:
+            row["possible_variant_of"] = variants[a.browse_id]
+        artist_rows.append(row)
+
     payload = {
-        "artists": [{"id": a.browse_id, "name": a.name} for a in snapshot.artists],
+        "artists": artist_rows,
         "albums": [
             {
                 "id": al.browse_id,
                 "name": al.name,
                 "artist_id": al.artist_browse_id,
                 "artist_name": al.artist_name,
+                "track_count": album_track_counts.get(al.browse_id, 0),
             }
             for al in snapshot.albums
         ],
@@ -321,6 +356,93 @@ def serialise_library(snapshot: LibrarySnapshot) -> str:
         ],
     }
     return json.dumps(payload, separators=(",", ":"), default=str)
+
+
+def _count_tracks_by_artist(snapshot: LibrarySnapshot) -> dict[str, int]:
+    """Return ``{artist_browse_id: track_count}`` across the snapshot."""
+    counts: dict[str, int] = defaultdict(int)
+    for track in snapshot.tracks:
+        if track.artist_browse_id is not None:
+            counts[track.artist_browse_id] += 1
+    return dict(counts)
+
+
+def _count_tracks_by_album(snapshot: LibrarySnapshot) -> dict[str, int]:
+    """Return ``{album_browse_id: track_count}`` across the snapshot."""
+    counts: dict[str, int] = defaultdict(int)
+    for track in snapshot.tracks:
+        if track.album_browse_id is not None:
+            counts[track.album_browse_id] += 1
+    return dict(counts)
+
+
+def _detect_same_name_artists(snapshot: LibrarySnapshot) -> dict[str, list[str]]:
+    """Return ``{artist_id: [sibling_ids]}`` for artists sharing a display name.
+
+    YouTube Music occasionally assigns the same act two browse IDs
+    (e.g. one channel ID and a separate "topic" auto-generated
+    channel). Both can appear in the library snapshot under identical
+    names. Surfacing the sibling IDs lets the LLM put every variant
+    into rules that target the artist.
+    """
+    by_name: dict[str, list[str]] = defaultdict(list)
+    for artist in snapshot.artists:
+        by_name[artist.name].append(artist.browse_id)
+    return {
+        browse_id: [sibling for sibling in ids if sibling != browse_id]
+        for _name, ids in by_name.items()
+        if len(ids) >= _MIN_DUPLICATES
+        for browse_id in ids
+    }
+
+
+# Common collab separators: ", ", " & ", " feat ", " ft ", " and " (case-insensitive).
+_COLLAB_SEPARATOR = re.compile(r"\s*(?:,|&|\bfeat\b\.?|\bft\b\.?|\band\b)\s*", re.IGNORECASE)
+
+# A name collision needs at least this many IDs to be worth surfacing;
+# a collab needs at least this many segments to be considered a collab.
+_MIN_DUPLICATES = 2
+_MIN_COLLAB_SEGMENTS = 2
+
+
+def _collab_segments(name: str) -> list[str]:
+    """Split a collab-style artist name into its component segments.
+
+    Returns a list of cleaned segments. A name with no collab
+    separators returns a single-element list — callers detect "is a
+    collab" via ``len(segments) >= 2``.
+    """
+    return [seg.strip() for seg in _COLLAB_SEPARATOR.split(name) if seg.strip()]
+
+
+def _detect_collab_variants(snapshot: LibrarySnapshot) -> dict[str, list[str]]:
+    """Return ``{collab_artist_id: [parent_artist_ids]}`` for likely collab entries.
+
+    An artist is a "collab variant" when its display name splits on
+    common collaboration separators into ≥2 segments, and one of
+    those segments exactly matches another artist's name. The
+    other artist's browse IDs become the candidate parents. Strict
+    exact-match by design — we don't want to fabricate relationships
+    via fuzzy matching, since the LLM would then propagate the noise
+    into rules.
+    """
+    name_to_ids: dict[str, list[str]] = defaultdict(list)
+    for artist in snapshot.artists:
+        name_to_ids[artist.name].append(artist.browse_id)
+
+    variants: dict[str, list[str]] = {}
+    for artist in snapshot.artists:
+        segments = _collab_segments(artist.name)
+        if len(segments) < _MIN_COLLAB_SEGMENTS:
+            continue
+        parents: list[str] = []
+        for segment in segments:
+            for parent_id in name_to_ids.get(segment, ()):
+                if parent_id != artist.browse_id and parent_id not in parents:
+                    parents.append(parent_id)
+        if parents:
+            variants[artist.browse_id] = parents
+    return variants
 
 
 def _load_latest_proposal_text() -> str | None:

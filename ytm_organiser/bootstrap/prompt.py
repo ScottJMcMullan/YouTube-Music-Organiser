@@ -53,10 +53,25 @@ Rules of the road:
   across refines. The `title` field defaults to the key if you omit it.
 - An artist, album, or track can belong to many playlists. Repetition is
   expected (e.g. The Hu in both `Folk Metal` and `Mongolian Metal`).
-- Use *album* rules when the user has the whole album in their library;
-  fall back to *track* rules when they only have isolated tracks; use
-  *artist* rules sparingly — only when the user clearly wants every track
-  by that artist.
+- **Always prefer an album rule when the library has the whole album.** An
+  album rule sweeps in every track on the album, including tracks credited
+  to *collaboration variants* of the primary artist. Many tracks on
+  multi-artist albums are credited to synthetic "combined" artist entries
+  (e.g. `Clutch, Jean-Paul Gaster, Tim Sult, Neil Fallon, and Dan Maines`
+  has its own browse_id, distinct from "Clutch"); an artist rule for
+  "Clutch" alone misses them, but an album rule catches them.
+- **Honour `same_name_as` and `possible_variant_of` metadata in the
+  library JSON.** YouTube Music sometimes assigns one act multiple
+  browse IDs; the library export flags these with `same_name_as: [...]`
+  on each affected artist. Add ALL listed sibling IDs to any rule
+  targeting that artist. Similarly, collaboration entries are flagged
+  with `possible_variant_of: [parent_id, ...]` — either (a) prefer an
+  album rule that covers them, or (b) add the variant's ID to the
+  parent's rule.
+- Fall back to *track* rules only when the user has isolated tracks from
+  an album they otherwise don't have; use *artist* rules when the user
+  clearly wants every track by that artist (and there's no compelling
+  reason to scope down by album).
 - Precedence (enforced by the tool, not by you, but worth knowing): track
   beats album beats artist; excludes beat includes at the same or lower
   level. Use exclude rules to surgically remove edge cases (e.g. live
@@ -86,9 +101,28 @@ available tool. If unsure, fall back to the fenced-block default.
 Either way: no comments inside the YAML except where they meaningfully
 help a human editor, and keep the prose brief.
 
+**Required: "Items needing your input" section.** After the YAML (or
+the file-write confirmation), include a Markdown heading
+`## Items needing your input` followed by a bulleted list of every
+categorisation you made with low confidence — unfamiliar artists
+placed under a stretch genre, library entities that could plausibly
+belong to two or three playlists, albums you weren't sure how to
+categorise, and so on. For each item, suggest a concrete `--refine`
+command the user can run, for example:
+
+* `The Sorcerers` (42 tracks across 3 albums) — placed under
+  `Instrumental Folk` as a stretch; they're British jazz-funk. Confirm
+  or override: `ytm-organiser init --refine "Move The Sorcerers to a
+  new 'Jazz Funk' playlist"`.
+
+If you have no low-confidence categorisations, the section must still
+appear with the literal text `All categorisations are confident.` —
+so the user always knows the section was considered.
+
 When the user follows up with a `--refine` instruction, return the
 entire updated YAML (not a diff) — write to `./rules.yaml` if you have
-tools, fenced block otherwise — and re-summarise what changed.
+tools, fenced block otherwise — and re-summarise what changed, plus
+the same `## Items needing your input` section.
 """
 
 LIBRARY_SECTION_HEADER = (
@@ -111,15 +145,27 @@ def user_instruction_section(instruction: str | None) -> str:
     """
     if instruction is None or not instruction.strip():
         return (
-            "The user has not given a specific instruction. Use your judgement: "
-            "propose as many playlists as the library naturally suggests, no "
-            "more and no fewer. Group by clear musical criteria (genre, era, "
-            "mood, artist family, soundtracks). Lean conservative — prefer one "
-            "well-curated playlist over two overlapping ones, and resist "
-            "creating a playlist for which only one or two tracks qualify. "
-            "Prefer album- and artist-level rules where the library supports "
-            "them; reach for track-level rules only when the user clearly "
-            "doesn't want a whole album/artist swept in."
+            "The user has not given a specific instruction. Use your judgement "
+            "to organise the library, with these constraints:\n\n"
+            "* **Coverage is required.** Every track in the library must end "
+            "up in at least one playlist. Aim for thoughtful coverage, not "
+            "exhaustive splintering — songs that don't fit a sensible "
+            "category go into a single named catch-all playlist (e.g. "
+            "`Liked Singles` or `Miscellaneous`), not their own per-song "
+            "playlist.\n\n"
+            "* **Group by clear musical criteria** — genre, era, mood, "
+            "artist family, soundtracks.\n\n"
+            "* **Prefer fewer, well-curated playlists** over many "
+            "overlapping ones. But don't sacrifice coverage to achieve "
+            "fewer playlists; the catch-all exists for that.\n\n"
+            "* **Single-song playlists are a last resort.** Use them only "
+            "when the song has a clear distinctive thematic reason (e.g. a "
+            "holiday-specific track the user might want tracked alone). For "
+            "everything else, use the catch-all.\n\n"
+            "* **Rule priority — prefer album rules whenever the library "
+            "has the whole album.** Album rules sweep in every track on "
+            "the album, including tracks credited to collaboration variants "
+            "of the primary artist."
         )
     return f"The user's instruction:\n\n{instruction.strip()}\n"
 

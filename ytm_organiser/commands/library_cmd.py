@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -93,6 +95,83 @@ def show() -> None:
     table.add_row("Albums", str(len(snapshot.albums)))
     table.add_row("Tracks", str(len(snapshot.tracks)))
     console.print(table)
+
+
+@app.command("audit")
+def audit(
+    rules_file: Path = typer.Option(  # noqa: B008 - typer pattern
+        Path("rules.yaml"),
+        "--rules",
+        "-r",
+        help="Path to the rules file.",
+    ),
+    limit: int = typer.Option(
+        10,
+        "--limit",
+        help="Max entries per orphan list. Ignored with --show-all.",
+        min=1,
+    ),
+    show_all: bool = typer.Option(
+        False,
+        "--show-all",
+        help="Show every orphan rather than the top --limit.",
+    ),
+) -> None:
+    """Audit the cached library against your rules.
+
+    Reports coverage (how much of your library is claimed by ≥1 rule),
+    lists the orphan artists / albums / tracks that no rule references,
+    and surfaces any stale rule entries whose IDs aren't in the
+    snapshot any more. Read-only: never touches the cache or YTM.
+    """
+    from ytm_organiser.audit import audit_library
+    from ytm_organiser.library import load_latest_snapshot
+    from ytm_organiser.render import render_audit_report
+    from ytm_organiser.rules.loader import load_rules_file
+
+    snapshot = load_latest_snapshot()
+    if snapshot is None:
+        console.print(
+            "[yellow]No snapshot cached.[/yellow] Run `ytm-organiser library refresh` first."
+        )
+        raise typer.Exit(code=1)
+
+    rules = load_rules_file(rules_file)
+    report = audit_library(rules, snapshot)
+    render_audit_report(report, console, limit=limit, show_all=show_all)
+
+
+@app.command("diff")
+def diff(
+    limit: int = typer.Option(
+        20,
+        "--limit",
+        help="Max entries per added/removed list. Ignored with --show-all.",
+        min=1,
+    ),
+    show_all: bool = typer.Option(
+        False,
+        "--show-all",
+        help="Show every change rather than the top --limit per section.",
+    ),
+) -> None:
+    """Show what changed in your YouTube Music library since the last refresh.
+
+    Runs a live library scan but does NOT write to the cache. Use this
+    when you want to see whether a refresh would be a no-op or whether
+    you've added new music since the last snapshot.
+    """
+    from ytm_organiser.library import (
+        compute_library_diff,
+        load_latest_snapshot,
+        scan_library,
+    )
+    from ytm_organiser.render import render_library_diff
+
+    cached = load_latest_snapshot()
+    fresh = scan_library()
+    diff_obj = compute_library_diff(cached, fresh)
+    render_library_diff(diff_obj, console, limit=limit, show_all=show_all)
 
 
 __all__ = ["app"]
