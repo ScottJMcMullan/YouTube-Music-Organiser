@@ -7,6 +7,7 @@ constructors, so every command runs its real code path without the network.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -38,9 +39,16 @@ PROPOSAL_TS = "20261210T010203Z"
 
 runner = CliRunner()
 
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
 
 def _invoke(*args: str) -> Result:
     return runner.invoke(app, list(args))
+
+
+def _plain(text: str) -> str:
+    """Drop colour codes; Typer forces colour when ``GITHUB_ACTIONS`` is set."""
+    return _ANSI.sub("", text)
 
 
 @pytest.fixture(autouse=True)
@@ -161,7 +169,7 @@ class TestAuth:
         monkeypatch.setattr(auth, "run_oauth_login", lambda **_: tmp_path / "oauth.json")
         result = _invoke("auth", "login", "--oauth", "--headers-file", "x.txt")
         assert result.exit_code == 2
-        assert "--headers-file" in result.output
+        assert "--headers-file" in _plain(result.output)
 
 
 class TestLibrary:
