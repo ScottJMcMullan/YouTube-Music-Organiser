@@ -96,7 +96,7 @@ def apply_plan(
             description / privacy on newly created playlists.
         client: A connected :class:`~ytm_organiser.ytm_client.YTMClient`.
         run_id: Identifier for this run; auto-generated if not supplied.
-            Re-using a previous run's ID with ``resume=True`` resumes that
+            Reusing a previous run's ID with ``resume=True`` resumes that
             run.
         resume: When ``True``, look for a matching checkpoint and skip
             actions it records as completed. Set ``False`` to force a fresh

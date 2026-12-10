@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Bootstrap defaults to Claude Opus 5.5.** `init` now uses
+  `claude-opus-5-5` at effort `medium`, streams the response, allows
+  up to 64,000 output tokens (thinking included), and opts in to
+  server-side refusal fallbacks. A refusal or a response cut off at
+  the token limit now fails with a clear error instead of a missing
+  YAML block.
+- **Runtime dependencies moved to new majors.** `anthropic` 2.x
+  (Claude API version `2026-10-21`), `rich` 15 and `filelock` 4.
 - **Bootstrap prompt now demands 100% coverage.** The default
   user-instruction block has been rewritten: every track must end up
   in at least one playlist, with a single named catch-all (e.g.
@@ -69,6 +77,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Python 3.14 and 3.15 support.** CI now tests every supported
+  version on Linux and macOS.
 - **`ytm-organiser library audit`** — read-only command that reports
   coverage of the cached library by your rules. Headline summary
   (`X / Y tracks / artists / albums claimed by ≥1 rule`) plus

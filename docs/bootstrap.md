@@ -146,7 +146,11 @@ validation error so you can fix it manually.
 | Variable | Default | Purpose |
 | -------- | ------- | ------- |
 | `ANTHROPIC_API_KEY` | — | Required. |
-| `YTM_ORGANISER_BOOTSTRAP_MODEL` | `claude-opus-4-7` | Override the Claude model ID. |
+| `YTM_ORGANISER_BOOTSTRAP_MODEL` | `claude-opus-5-5` | Override the Claude model ID. The model must accept `output_config.effort` and server-side refusal fallbacks. |
+
+The request runs at effort `medium` with up to 64,000 output tokens,
+and thinking counts toward that limit. If Claude declines the request,
+the API retries it on the fallback model Anthropic recommends.
 
 ## Bring your own LLM
 

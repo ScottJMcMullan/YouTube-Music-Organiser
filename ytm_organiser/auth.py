@@ -31,6 +31,8 @@ from ytm_organiser.errors import AuthError
 from ytm_organiser.paths import auth_token_path, browser_token_path
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from ytmusicapi.auth.oauth.credentials import OAuthCredentials
 
 __all__ = [
@@ -223,7 +225,7 @@ def run_browser_login(
 
     Raises:
         AuthError: If credentials are already present (without ``--force``),
-            the input is unparseable, or required headers (``cookie``,
+            the input is unparsable, or required headers (``cookie``,
             ``x-goog-authuser``) are missing.
     """
     console = console or Console()
@@ -428,7 +430,7 @@ def _curl_to_headers(raw: str) -> str | None:
     return "\n".join(headers)
 
 
-def _write_token(path: Path, payload: dict[str, object]) -> None:
+def _write_token(path: Path, payload: Mapping[str, object]) -> None:
     """Write the token JSON with restrictive permissions.
 
     The payload is saved verbatim so that ytmusicapi's ``RefreshingToken``

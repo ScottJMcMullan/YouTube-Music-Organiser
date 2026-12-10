@@ -19,7 +19,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Final, cast
 
 from ytm_organiser.bootstrap.prompt import (
     LIBRARY_SECTION_HEADER,
@@ -33,16 +33,22 @@ from ytm_organiser.paths import proposals_dir
 from ytm_organiser.rules.loader import parse_rules_yaml
 
 if TYPE_CHECKING:
+    from anthropic.types.beta import BetaMessage
+
     from ytm_organiser.models import LibrarySnapshot
     from ytm_organiser.rules.schema import RulesFile
 
 __all__ = ["BootstrapResult", "build_messages", "run_bootstrap", "serialise_library"]
 
-DEFAULT_MODEL = "claude-opus-4-7"
+DEFAULT_MODEL = "claude-opus-5-5"
 """Model used for bootstrap. Override with ``YTM_ORGANISER_BOOTSTRAP_MODEL``."""
 
-DEFAULT_MAX_TOKENS = 8192
+# Thinking is always on for the default model and counts toward this limit.
+DEFAULT_MAX_TOKENS = 64000
 
+DEFAULT_EFFORT: Final = "medium"
+
+_FALLBACK_BETA = "server-side-fallback-2026-07-01"
 _API_KEY_ENV = "ANTHROPIC_API_KEY"
 _MODEL_ENV = "YTM_ORGANISER_BOOTSTRAP_MODEL"
 _MAX_VALIDATION_RETRIES = 2
@@ -204,15 +210,32 @@ def _call_claude(
         }
     ]
     try:
-        response = client.messages.create(
+        with client.beta.messages.stream(
             model=resolved_model,
             max_tokens=DEFAULT_MAX_TOKENS,
+            output_config={"effort": DEFAULT_EFFORT},
+            betas=[_FALLBACK_BETA],
+            fallbacks="default",
             system=cast(Any, system_blocks),
             messages=cast(Any, messages),
-        )
+        ) as stream:
+            response = stream.get_final_message()
     except Exception as exc:  # pragma: no cover - network-dependent
         msg = f"Anthropic API call failed: {type(exc).__name__}: {exc}"
         raise BootstrapError(msg) from exc
+
+    return _read_response(response)
+
+
+def _read_response(response: BetaMessage) -> tuple[str, dict[str, int]]:
+    """Return ``(text, usage_dict)``, raising if Claude refused or ran out of tokens."""
+    if response.stop_reason == "refusal":
+        category = response.stop_details.category if response.stop_details else None
+        msg = f"Claude declined the request (refusal category: {category or 'unspecified'})."
+        raise BootstrapError(msg)
+    if response.stop_reason == "max_tokens":
+        msg = f"Claude's response hit the {DEFAULT_MAX_TOKENS}-token limit before it finished."
+        raise BootstrapError(msg)
 
     text = "".join(block.text for block in response.content if block.type == "text")
     usage = {

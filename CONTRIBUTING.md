@@ -13,7 +13,7 @@ uv run pre-commit install
 ```
 
 The dev group includes `pytest`, `mypy`, `ruff`, `pre-commit`,
-`codespell`, `mdformat`, and `yamllint`. The docs group includes
+`codespell`, and `yamllint`. The docs group includes
 `mkdocs-material` and friends.
 
 ## Day-to-day commands

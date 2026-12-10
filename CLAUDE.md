@@ -17,7 +17,7 @@ uv run mkdocs build --strict               # docs site; --strict in CI
 uv run pre-commit run --all-files
 ```
 
-CI runs the same set, plus tests on 3.11/3.12/3.13 across Linux and macOS.
+CI runs the same set, plus tests on 3.11 to 3.15 across Linux and macOS.
 
 ## Architectural invariants (load-bearing)
 
