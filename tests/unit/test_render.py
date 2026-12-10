@@ -8,12 +8,20 @@ labels and reasons, and gracefully handles the no-change case.
 from __future__ import annotations
 
 import io
+from collections.abc import Callable
 
 from rich.console import Console
+from ytm_organiser.audit import audit_library
+from ytm_organiser.library import compute_library_diff
 from ytm_organiser.planner import plan
-from ytm_organiser.render import render_plan, render_plan_compact
+from ytm_organiser.render import (
+    render_audit_report,
+    render_library_diff,
+    render_plan,
+    render_plan_compact,
+)
 
-from tests.builders import artist, remote, remote_playlist, rules, snapshot, track
+from tests.builders import album, artist, remote, remote_playlist, rules, snapshot, track
 
 
 def _hu_plan():
@@ -78,3 +86,103 @@ class TestRenderPlan:
         text = buf.getvalue()
         assert "add" in text
         assert "remove" in text
+
+
+def _capture(render: Callable[[Console], None]) -> str:
+    buf = io.StringIO()
+    render(Console(file=buf, force_terminal=False, width=160))
+    return buf.getvalue()
+
+
+class TestRenderPlanNoop:
+    def test_show_noop_lists_unchanged_playlists(self):
+        lib = snapshot(tracks=[track("vid_a")])
+        rf = rules({"fm": {"title": "FM", "include": [{"track": {"id": "vid_a"}}]}})
+        sp = plan(
+            rf,
+            lib,
+            remote({"fm": remote_playlist("PL", "FM", entries=[("vid_a", "set")])}),
+            rules_hash="abc",
+        )
+        out = _capture(lambda c: render_plan(sp, c, show_noop=True))
+        assert "NOOP" in out
+        assert "(no changes)" in out
+
+
+class TestRenderAuditReport:
+    @staticmethod
+    def _orphan_library():
+        return snapshot(
+            artists=[artist(f"UC{i}", f"Band {i}") for i in range(3)],
+            albums=[album(f"MPREb_{i}", f"Album {i}", artist_browse_id=f"UC{i}") for i in range(3)],
+            tracks=[
+                track(
+                    f"vid_{i}", f"Song {i}", artist_browse_id=f"UC{i}", album_browse_id=f"MPREb_{i}"
+                )
+                for i in range(3)
+            ],
+        )
+
+    def test_truncates_orphan_lists(self):
+        rf = rules({"stale": {"include": [{"artist": {"id": "UC_Gone"}}]}})
+        report = audit_library(rf, self._orphan_library())
+
+        out = _capture(lambda c: render_audit_report(report, c, limit=1))
+
+        assert "Orphan artists (3 total)" in out
+        assert "Orphan albums (3 total)" in out
+        assert "Orphan tracks (3 total)" in out
+        assert "2 more. Pass --show-all" in out
+        assert "2 more orphan track(s)" in out
+        assert "Stale rule references" in out
+
+    def test_show_all_lists_everything(self):
+        rf = rules({"stale": {"include": [{"artist": {"id": "UC_Gone"}}]}})
+        report = audit_library(rf, self._orphan_library())
+
+        out = _capture(lambda c: render_audit_report(report, c, limit=1, show_all=True))
+
+        assert "Song 2" in out
+        assert "more" not in out
+
+    def test_full_coverage_message(self):
+        lib = snapshot(
+            artists=[artist("UC1", "The Hu")], tracks=[track("vid_1", artist_browse_id="UC1")]
+        )
+        rf = rules({"all": {"include": [{"artist": {"id": "UC1"}}]}})
+
+        out = _capture(lambda c: render_audit_report(audit_library(rf, lib), c))
+
+        assert "Every library entity is claimed" in out
+
+
+class TestRenderLibraryDiff:
+    def test_no_changes(self):
+        snap = snapshot(tracks=[track("vid_1")])
+        out = _capture(lambda c: render_library_diff(compute_library_diff(snap, snap), c))
+        assert "No changes since the last" in out
+
+    def test_lists_and_truncates_changes(self):
+        cached = snapshot(
+            artists=[artist("UC_old", "Old Band")],
+            albums=[album("MPREb_old", "Old Album")],
+            tracks=[track("vid_old", "Old Song")],
+            snapshot_id="old",
+        )
+        fresh = snapshot(
+            artists=[artist(f"UC{i}", f"New Band {i}") for i in range(3)],
+            albums=[album(f"MPREb_{i}", f"New Album {i}") for i in range(3)],
+            tracks=[track(f"vid_{i}", f"New Song {i}", artist_name="The Hu") for i in range(3)],
+            snapshot_id="new",
+        )
+        diff = compute_library_diff(cached, fresh)
+
+        out = _capture(lambda c: render_library_diff(diff, c, limit=2))
+
+        assert "Added artists (3)" in out
+        assert "Removed artists (1)" in out
+        assert "Removed albums (1)" in out
+        assert "Added tracks (3)" in out
+        assert "Old Song" in out
+        assert "1 more. Pass --show-all" in out
+        assert "New Song 2" not in out

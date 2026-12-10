@@ -8,9 +8,7 @@ exactly what would have been sent to the real API.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
 
 import pytest
 from ytm_organiser.executor import (
@@ -19,7 +17,6 @@ from ytm_organiser.executor import (
     list_inflight_checkpoints,
 )
 from ytm_organiser.planner import plan
-from ytm_organiser.ytm_client import BatchResult, YTMClient
 
 from tests.builders import (
     artist,
@@ -29,83 +26,8 @@ from tests.builders import (
     snapshot,
     track,
 )
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable
-
-
-@dataclass
-class _Call:
-    method: str
-    kwargs: dict[str, Any] = field(default_factory=dict)
-
-
-@dataclass
-class FakeYTMClient:
-    """Minimal in-memory stand-in for the real client.
-
-    Records every interaction so tests can assert on call shape and order.
-    """
-
-    next_playlist_id: str = "PL_NEW"
-    add_failure_for: set[str] = field(default_factory=set)
-    remove_failure_for: set[str] = field(default_factory=set)
-    calls: list[_Call] = field(default_factory=list)
-    created_playlists: dict[str, dict[str, Any]] = field(default_factory=dict)
-    account_hash: str = "fake-account"
-
-    def create_playlist(
-        self,
-        *,
-        title: str,
-        description: str,
-        privacy: str,
-        video_ids: Iterable[str] | None = None,
-    ) -> str:
-        self.calls.append(
-            _Call(
-                "create_playlist",
-                {
-                    "title": title,
-                    "description": description,
-                    "privacy": privacy,
-                    "video_ids": list(video_ids) if video_ids else None,
-                },
-            )
-        )
-        new_id = f"{self.next_playlist_id}_{len(self.created_playlists)}"
-        self.created_playlists[new_id] = {"title": title, "tracks": list(video_ids or [])}
-        return new_id
-
-    def add_playlist_items(self, playlist_id: str, video_ids: Iterable[str]) -> BatchResult:
-        ids = tuple(video_ids)
-        self.calls.append(
-            _Call("add_playlist_items", {"playlist_id": playlist_id, "video_ids": list(ids)})
-        )
-        succeeded = tuple(v for v in ids if v not in self.add_failure_for)
-        failed = {v: "fake failure" for v in ids if v in self.add_failure_for}
-        return BatchResult(succeeded_video_ids=succeeded, failed=failed)
-
-    def remove_playlist_items(
-        self,
-        playlist_id: str,
-        entries: Iterable[tuple[str, str]],
-    ) -> BatchResult:
-        pairs = tuple(entries)
-        self.calls.append(
-            _Call(
-                "remove_playlist_items",
-                {"playlist_id": playlist_id, "entries": [list(p) for p in pairs]},
-            )
-        )
-        succeeded = tuple(v for v, _ in pairs if v not in self.remove_failure_for)
-        failed = {v: "fake failure" for v, _ in pairs if v in self.remove_failure_for}
-        return BatchResult(succeeded_video_ids=succeeded, failed=failed)
-
-
-def _client(fake: FakeYTMClient) -> YTMClient:
-    """Cast the fake to a :class:`YTMClient` for the executor's type hint."""
-    return fake  # type: ignore[return-value]
+from tests.fakes import FakeYTMClient
+from tests.fakes import as_client as _client
 
 
 def _basic_setup():
