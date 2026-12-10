@@ -97,16 +97,20 @@ def with_cache_lock(
         raise CacheLockTimeoutError(msg) from exc
 
 
-def _connect(db_path: Path | None = None) -> sqlite3.Connection:
-    """Open the SQLite database and configure pragmas."""
+@contextmanager
+def _connect(db_path: Path | None = None) -> Iterator[sqlite3.Connection]:
+    """Open the SQLite database with pragmas set, and close it on exit."""
     target = db_path or library_db_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(target), isolation_level=None, detect_types=sqlite3.PARSE_DECLTYPES)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode = WAL")
-    conn.execute("PRAGMA synchronous = NORMAL")
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA synchronous = NORMAL")
+        conn.execute("PRAGMA foreign_keys = ON")
+        yield conn
+    finally:
+        conn.close()
 
 
 _SCHEMA_DDL = """
@@ -314,7 +318,7 @@ def delete_snapshot(snapshot_id: str, db_path: Path | None = None) -> bool:
     init_db(db_path)
     with _connect(db_path) as conn:
         cursor = conn.execute("DELETE FROM snapshots WHERE id = ?", (snapshot_id,))
-    return cursor.rowcount > 0
+        return cursor.rowcount > 0
 
 
 def gc_old_snapshots(
