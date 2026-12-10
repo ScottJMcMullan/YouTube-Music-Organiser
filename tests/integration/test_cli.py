@@ -45,9 +45,9 @@ def _invoke(*args: str) -> Result:
 
 @pytest.fixture(autouse=True)
 def wide_consoles(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Stop Rich wrapping output at 80 columns, which splits asserted phrases."""
+    """Stop Rich wrapping output, which splits asserted phrases and long temp paths."""
     for module in (auth_cmd, init_cmd, library_cmd, sync_cmd):
-        monkeypatch.setattr(module, "console", Console(width=200))
+        monkeypatch.setattr(module, "console", Console(width=200, soft_wrap=True))
 
 
 @pytest.fixture

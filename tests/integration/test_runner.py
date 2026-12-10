@@ -47,7 +47,7 @@ def fake() -> FakeYTMClient:
 class _Out:
     def __init__(self) -> None:
         self.buffer = io.StringIO()
-        self.console = Console(file=self.buffer, force_terminal=False, width=120)
+        self.console = Console(file=self.buffer, force_terminal=False, width=120, soft_wrap=True)
 
     @property
     def text(self) -> str:
